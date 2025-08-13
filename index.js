@@ -44,6 +44,7 @@ if (!botToken) {
 	console.warn('[bot] BOT_TOKEN not set. Telegram bot will not start. Set BOT_TOKEN in environment to enable.');
 } else {
 	const bot = new Telegraf(botToken);
+	let isBotRunning = false;
 
 	// In-memory store of last search results per chat
 	// Structure: Map<chatId, Map<trackId, trackInfo>>
@@ -171,10 +172,18 @@ if (!botToken) {
 
 	// Launch bot (long polling)
 	bot.launch().then(() => {
+		isBotRunning = true;
 		console.log('[bot] Bot started with long polling');
+	}).catch((err) => {
+		console.error('[bot] launch error', err);
 	});
 
 	// Enable graceful stop
-	process.once('SIGINT', () => bot.stop('SIGINT'));
-	process.once('SIGTERM', () => bot.stop('SIGTERM'));
+	process.once('SIGINT', () => { if (isBotRunning) bot.stop('SIGINT'); });
+	process.once('SIGTERM', () => { if (isBotRunning) bot.stop('SIGTERM'); });
 }
+
+// Prevent unhandled rejections from crashing the process
+process.on('unhandledRejection', (reason) => {
+	console.error('[process] Unhandled Rejection:', reason);
+});
